@@ -1,0 +1,158 @@
+{
+  "info": {
+    "name": "Task 9 - JWT Impl",
+    "description": "Run 'Get token' requests first (they save tokens into collection variables), then requests 1-10.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8081" },
+    { "key": "userToken", "value": "" },
+    { "key": "managerToken", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "noteId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "0a. Get token - USER",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('200 and token', () => pm.response.to.have.status(200));",
+        "pm.collectionVariables.set('userToken', pm.response.json().token);"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"username\": \"user\", \"password\": \"user123\"}" },
+        "url": "{{baseUrl}}/api/v1/auth/authenticate"
+      }
+    },
+    {
+      "name": "0b. Get token - MANAGER",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('200 and token', () => pm.response.to.have.status(200));",
+        "pm.collectionVariables.set('managerToken', pm.response.json().token);"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"username\": \"manager\", \"password\": \"manager123\"}" },
+        "url": "{{baseUrl}}/api/v1/auth/authenticate"
+      }
+    },
+    {
+      "name": "0c. Get token - ADMIN",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('200 and token', () => pm.response.to.have.status(200));",
+        "pm.collectionVariables.set('adminToken', pm.response.json().token);"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"username\": \"admin\", \"password\": \"admin123\"}" },
+        "url": "{{baseUrl}}/api/v1/auth/authenticate"
+      }
+    },
+    {
+      "name": "1. USER - GET all notes (200)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));"] } }],
+      "request": {
+        "method": "GET",
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{userToken}}", "type": "string" }] },
+        "url": "{{baseUrl}}/api/notes"
+      }
+    },
+    {
+      "name": "2. USER - GET one note (200)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));"] } }],
+      "request": {
+        "method": "GET",
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{userToken}}", "type": "string" }] },
+        "url": "{{baseUrl}}/api/notes/1"
+      }
+    },
+    {
+      "name": "3. USER - POST note (403)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 403', () => pm.response.to.have.status(403));"] } }],
+      "request": {
+        "method": "POST",
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{userToken}}", "type": "string" }] },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"title\": \"Forbidden\", \"content\": \"USER cannot create\"}" },
+        "url": "{{baseUrl}}/api/notes"
+      }
+    },
+    {
+      "name": "4. MANAGER - POST note (201)",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 201', () => pm.response.to.have.status(201));",
+        "pm.test('createdBy = manager', () => pm.expect(pm.response.json().createdBy).to.eql('manager'));",
+        "pm.collectionVariables.set('noteId', pm.response.json().id);"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{managerToken}}", "type": "string" }] },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"title\": \"JWT note\", \"content\": \"Created with MANAGER token\"}" },
+        "url": "{{baseUrl}}/api/notes"
+      }
+    },
+    {
+      "name": "5. MANAGER - PUT note (200)",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "pm.test('updatedBy = manager', () => pm.expect(pm.response.json().updatedBy).to.eql('manager'));"
+      ] } }],
+      "request": {
+        "method": "PUT",
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{managerToken}}", "type": "string" }] },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"title\": \"JWT note (edited)\", \"content\": \"Updated with MANAGER token\"}" },
+        "url": "{{baseUrl}}/api/notes/{{noteId}}"
+      }
+    },
+    {
+      "name": "6. MANAGER - DELETE note (403)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 403', () => pm.response.to.have.status(403));"] } }],
+      "request": {
+        "method": "DELETE",
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{managerToken}}", "type": "string" }] },
+        "url": "{{baseUrl}}/api/notes/{{noteId}}"
+      }
+    },
+    {
+      "name": "7. ADMIN - GET all notes (200)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));"] } }],
+      "request": {
+        "method": "GET",
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }] },
+        "url": "{{baseUrl}}/api/notes"
+      }
+    },
+    {
+      "name": "8. ADMIN - DELETE note (204)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 204', () => pm.response.to.have.status(204));"] } }],
+      "request": {
+        "method": "DELETE",
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }] },
+        "url": "{{baseUrl}}/api/notes/{{noteId}}"
+      }
+    },
+    {
+      "name": "9. No token - GET all notes (401)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 401', () => pm.response.to.have.status(401));"] } }],
+      "request": {
+        "method": "GET",
+        "auth": { "type": "noauth" },
+        "url": "{{baseUrl}}/api/notes"
+      }
+    },
+    {
+      "name": "10. Forged token - GET all notes (401)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Status 401', () => pm.response.to.have.status(401));"] } }],
+      "request": {
+        "method": "GET",
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiIsImF1dGhvcml0aWVzIjpbIlJPTEVfQURNSU4iXX0.forged-signature", "type": "string" }] },
+        "url": "{{baseUrl}}/api/notes"
+      }
+    }
+  ]
+}

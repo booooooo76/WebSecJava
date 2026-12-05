@@ -1,0 +1,129 @@
+{
+  "info": {
+    "name": "Task 10 - JWT Audit",
+    "description": "Run '0. Get tokens' first, then 1-5. Audit fields (createdBy/updatedBy) come from the JWT subject.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8081" },
+    { "key": "userToken", "value": "" },
+    { "key": "managerToken", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "noteId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "0. Get tokens (USER, MANAGER, ADMIN)",
+      "item": [
+        {
+          "name": "Token - USER",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200', () => pm.response.to.have.status(200));",
+            "pm.collectionVariables.set('userToken', pm.response.json().token);"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"username\": \"user\", \"password\": \"user123\"}" },
+            "url": "{{baseUrl}}/api/v1/auth/authenticate"
+          }
+        },
+        {
+          "name": "Token - MANAGER",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200', () => pm.response.to.have.status(200));",
+            "pm.collectionVariables.set('managerToken', pm.response.json().token);"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"username\": \"manager\", \"password\": \"manager123\"}" },
+            "url": "{{baseUrl}}/api/v1/auth/authenticate"
+          }
+        },
+        {
+          "name": "Token - ADMIN",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200', () => pm.response.to.have.status(200));",
+            "pm.collectionVariables.set('adminToken', pm.response.json().token);"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"username\": \"admin\", \"password\": \"admin123\"}" },
+            "url": "{{baseUrl}}/api/v1/auth/authenticate"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Show all notes with audit fields (USER token)",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "pm.test('Every note has createdBy and createdAt', () => pm.response.json().forEach(n => {",
+        "    pm.expect(n.createdBy).to.be.a('string');",
+        "    pm.expect(n.createdAt).to.be.a('string');",
+        "}));"
+      ] } }],
+      "request": {
+        "method": "GET",
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{userToken}}", "type": "string" }] },
+        "url": "{{baseUrl}}/api/notes"
+      }
+    },
+    {
+      "name": "2. Read one note with audit fields (USER token)",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "pm.test('Seeded note created by system', () => pm.expect(pm.response.json().createdBy).to.eql('system'));"
+      ] } }],
+      "request": {
+        "method": "GET",
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{userToken}}", "type": "string" }] },
+        "url": "{{baseUrl}}/api/notes/1"
+      }
+    },
+    {
+      "name": "3. Create note - audited as manager (MANAGER token)",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 201', () => pm.response.to.have.status(201));",
+        "pm.test('createdBy = manager (from JWT sub)', () => pm.expect(pm.response.json().createdBy).to.eql('manager'));",
+        "pm.test('createdAt is set', () => pm.expect(pm.response.json().createdAt).to.be.a('string'));",
+        "pm.collectionVariables.set('noteId', pm.response.json().id);"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{managerToken}}", "type": "string" }] },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"title\": \"Audit note\", \"content\": \"Created with MANAGER JWT\", \"createdBy\": \"hacker\"}" },
+        "url": "{{baseUrl}}/api/notes"
+      }
+    },
+    {
+      "name": "4. Update note - audited as admin (ADMIN token)",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "pm.test('updatedBy = admin (from JWT sub)', () => pm.expect(pm.response.json().updatedBy).to.eql('admin'));",
+        "pm.test('createdBy stays manager', () => pm.expect(pm.response.json().createdBy).to.eql('manager'));"
+      ] } }],
+      "request": {
+        "method": "PUT",
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }] },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"title\": \"Audit note (edited)\", \"content\": \"Updated with ADMIN JWT\"}" },
+        "url": "{{baseUrl}}/api/notes/{{noteId}}"
+      }
+    },
+    {
+      "name": "5. Delete note (ADMIN token)",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 204', () => pm.response.to.have.status(204));"
+      ] } }],
+      "request": {
+        "method": "DELETE",
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }] },
+        "url": "{{baseUrl}}/api/notes/{{noteId}}"
+      }
+    }
+  ]
+}
